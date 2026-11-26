@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<title>ch9-1使用CSS製作多層級選單(完整整合網頁版)</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+/* 全局基礎重置與深空科技背景 */
+* {
+    box-sizing: border-box; /* 增修：統一盒模型，確保 2px 框線與內距不撐大尺寸 */
+}
+body {
+    margin: 0;
+    padding: 36px;
+    background-color: #070d19; /* 增修：深空黑藍底色，凸顯科技介面對比與發光效果 */
+    background-image: radial-gradient(circle at 20% 15%, rgba(14, 165, 233, 0.14), transparent 45%),
+                      radial-gradient(circle at 80% 30%, rgba(56, 189, 248, 0.08), transparent 40%); /* 增修：環境光暈漸層 */
+    min-height: 100vh;
+    font-family: "Microsoft JhengHei", "PingFang TC", "Segoe UI", sans-serif;
+    color: #bae6fd;
+}
+ul {
+    margin: 0;
+    padding: 0;
+    list-style-type: none;
+}
+
+/* 增修：網頁頂部標題列 */
+.page-header {
+    max-width: 980px;
+    margin-bottom: 18px;
+}
+.page-header h1 {
+    margin: 0 0 6px;
+    font-size: 24px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    color: #ffffff;
+}
+.page-header p {
+    margin: 0;
+    font-size: 14px;
+    color: #7dd3fc;
+}
+
+/* 增修：科技控制台頂部列（搜尋篩選 + 路徑麵包屑 + 一鍵重設） */
+.hud-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    max-width: 980px;
+    margin-bottom: 22px;
+    padding: 10px 14px;
+    background-color: rgba(14, 28, 52, 0.9);
+    border: 2px solid #071021; /* 增修：2px 同背景加深色系框線 */
+    border-radius: 5%; /* 增修：5% 圓角 */
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(125, 211, 252, 0.12);
+}
+.search-box {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.search-box label {
+    font-size: 15px;
+    color: #bae6fd;
+}
+.search-box input {
+    background-color: rgba(7, 13, 25, 0.92);
+    border: 2px solid #071021; /* 增修：2px 同背景加深色系框線 */
+    border-radius: 5%; /* 增修：5% 圓角 */
+    padding: 6px 12px;
+    color: #ffffff;
+    font-size: 15px;
+    letter-spacing: 0.04em;
+    outline: none;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.search-box input:focus {
+    border-color: #38bdf8;
+    box-shadow: 0 0 10px rgba(56, 189, 248, 0.25);
+}
+.reset-btn {
+    padding: 6px 12px;
+    font-size: 14px;
+    color: #bae6fd;
+    background-color: rgba(18, 45, 82, 0.9);
+    border: 2px solid #071021; /* 增修：2px 同背景加深色系框線 */
+    border-radius: 5%; /* 增修：5% 圓角 */
+    cursor: pointer;
+    transition: border-color 0.2s ease, color 0.2s ease, background-color 0.2s ease;
+}
+.reset-btn:hover {
+    color: #ffffff;
+    border-color: #38bdf8;
+    background-color: rgba(24, 60, 108, 0.95);
+}
+
+.breadcrumb {
+    font-size: 14px;
+    letter-spacing: 0.05em;
+    color: #7dd3fc;
+}
+.breadcrumb span.status-tag {
+    display: inline-block;
+    margin-right: 8px;
+    padding: 2px 8px;
+    font-size: 12px;
+    color: #38bdf8;
+    background-color: rgba(56, 189, 248, 0.12);
+    border: 2px solid #071021; /* 增修：2px 同背景加深色系框線 */
+    border-radius: 5%; /* 增修：5% 圓角 */
+}
+
+/* 增修：主工作區雙欄配置（左側多層級選單 + 右側資訊預覽卡） */
+.workspace {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 28px;
+    max-width: 980px;
+}
+
+/* 多層級選單本體 */
+.menu {
+    font-size: 17px;
+    letter-spacing: 0.06em;
+    flex: 1 1 520px;
+}
+.menu::after {
+    content: "";
+    display: block;
+    clear: both;
+}
+.menu > li { /* 子選擇器，只有第一層 */
+    float: left;
+    margin-right: 10px;
+}
+
+.menu li {
+    position: relative;
+    min-width: 155px;
+    background-color: rgba(14, 28, 52, 0.9);
+    border: 2px solid #071021; /* 增修：2px 同背景加深色系框線 */
+    border-radius: 5%; /* 增修：5% 圓角 */
+    backdrop-filter: blur(8px);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(125, 211, 252, 0.12);
+    transition: transform 0.22s ease, border-color 0.22s ease, background-color 0.22s ease, box-shadow 0.22s ease;
+}
+
+/* 增修：HUD 微弱水平掃描線疊加層 */
+.menu li::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 5%;
+    pointer-events: none;
+    background: repeating-linear-gradient(
+        to bottom,
+        rgba(56, 189, 248, 0.04) 0px,
+        rgba(56, 189, 248, 0.04) 1px,
+        transparent 1px,
+        transparent 4px
+    );
+}
+.menu li.is-hidden {
+    display: none; /* 增修：搜尋篩選時隱藏不符項目 */
+}
+
+.menu li a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 16px;
+    text-decoration: none;
+    color: #bae6fd;
+    transition: color 0.22s ease;
+}
+
+/* 增修：選項前方微型狀態指示燈 */
+.menu li a::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    margin-right: 9px;
+    border-radius: 50%;
+    background-color: #0284c7;
+    box-shadow: 0 0 4px rgba(14, 165, 233, 0.4);
+    flex-shrink: 0;
+    transition: background-color 0.22s ease, box-shadow 0.22s ease, transform 0.22s ease;
+}
+
+/* 增修：支援滑鼠懸停、鍵盤聚焦（:focus-within）、點擊鎖定（.is-active / .is-open）與搜尋展開（.search-expand） */
+.menu li:hover,
+.menu li:focus-within,
+.menu li.is-active,
+.menu li.is-open,
+.menu li.search-expand > a {
+    background-color: rgba(18, 45, 82, 0.96);
+    border-color: #38bdf8;
+    box-shadow: 0 0 14px rgba(56, 189, 248, 0.28), 0 6px 18px rgba(0, 0, 0, 0.55);
+}
+.menu li:hover > a,
+.menu li:focus-within > a,
+.menu li.is-active > a,
+.menu li.is-open > a {
+    color: #ffffff;
+}
+.menu li:hover > a::before,
+.menu li:focus-within > a::before,
+.menu li.is-active > a::before,
+.menu li.is-open > a::before {
+    background-color: #38bdf8;
+    box-shadow: 0 0 8px #38bdf8;
+    transform: scale(1.25);
+}
+
+/* 子選單（第二層及以後） */
+.menu ul {
+    position: absolute;
+    z-index: 10;
+    top: 105%; /* 增修：子選單在對應上層下方 5% 處開始顯示 */
+    left: 105%; /* 增修：子選單在對應上層右方 5% 處開始顯示 */
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(6px) scale(0.98);
+    transition: opacity 0.22s ease, transform 0.22s ease, visibility 0.22s;
+}
+
+/* 增修：隱形安全橋接區，避免跨越右下方各 5% 間距時滑鼠中斷 */
+.menu ul::before {
+    content: "";
+    position: absolute;
+    top: -15%;
+    left: -15%;
+    width: 115%;
+    height: 115%;
+    z-index: -1;
+}
+.menu ul li {
+    margin-bottom: 5px;
+}
+.menu ul li:last-child {
+    margin-bottom: 0;
+}
+.menu ul li > ul { /* 定義上一層 ul li 與下一層 ul 的距離，第三層以後 */
+    z-index: 20;
+    top: 105%; /* 增修：第三層同樣從對應上層右下方各 5% 處開始顯示 */
+    left: 105%;
+}
+
+/* 增修：當子選單接近視窗右緣時自動改往左側展開 */
+.menu ul.flip-left {
+    left: auto;
+    right: 105%;
+}
+
+.menu li:hover > ul,
+.menu li:focus-within > ul,
+.menu li.is-open > ul,
+.menu li.search-expand > ul {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0) scale(1);
+}
+
+/* 增修：有下一層子選單的右側箭頭 */
+.has-sub::after {
+    content: "›";
+    font-size: 18px;
+    margin-left: 10px;
+    color: #38bdf8;
+    transition: transform 0.22s ease, color 0.22s ease;
+}
+.menu li:hover > .has-sub::after,
+.menu li:focus-within > .has-sub::after,
+.menu li.is-open > .has-sub::after,
+.menu li.search-expand > .has-sub::after {
+    color: #7dd3fc;
+    transform: translateX(3px);
+}
+
+/* 增修：右側節點資訊預覽卡 */
+.preview-card {
+    flex: 0 1 320px;
+    padding: 18px 20px;
+    background-color: rgba(14, 28, 52, 0.9);
+    border: 2px solid #071021; /* 增修：2px 同背景加深色系框線 */
+    border-radius: 5%; /* 增修：5% 圓角 */
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(125, 211, 252, 0.12);
+}
+.preview-tag {
+    display: inline-block;
+    font-size: 12px;
+    padding: 3px 9px;
+    margin-bottom: 10px;
+    color: #38bdf8;
+    background-color: rgba(56, 189, 248, 0.12);
+    border: 2px solid #071021; /* 增修：2px 同背景加深色系框線 */
+    border-radius: 5%; /* 增修：5% 圓角 */
+}
+.preview-title {
+    margin: 0 0 8px;
+    font-size: 20px;
+    color: #ffffff;
+    letter-spacing: 0.05em;
+}
+.preview-desc {
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.65;
+    color: #bae6fd;
+}
+.preview-meta {
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(56, 189, 248, 0.2);
+    font-size: 13px;
+    color: #7dd3fc;
+}
+</style>
+</head>
+<body>
+<!-- 增修：網頁標題列 -->
+<header class="page-header">
+    <h1>台灣景點與美食多層級導覽系統</h1>
+    <p>支援滑鼠懸停、點擊鎖定展開、鍵盤 Tab 導覽、即時搜尋篩選與視窗邊界自動翻轉</p>
+</header>
+
+<!-- 增修：頂部搜尋篩選、重設與路徑麵包屑 -->
+<div class="hud-bar">
+    <div class="search-box">
+        <label for="menuSearch">快速搜尋：</label>
+        <input type="text" id="menuSearch" placeholder="輸入如：牛肉湯、夜市、孔廟...">
+        <button type="button" class="reset-btn" id="resetBtn">重設狀態</button>
+    </div>
+    <div class="breadcrumb" id="breadcrumb">
+        <span class="status-tag">HUD ONLINE</span>
+        <span id="pathText">尚未選取節點</span>
+    </div>
+</div>
+
+<!-- 增修：主工作區（多層級選單 + 資訊預覽卡） -->
+<main class="workspace">
+    <ul class="menu" id="techMenu">
+        <li><a href="#">台北景點</a>
+            <ul>
+                <li><a href="#">台北101</a></li>
+                <li><a href="#">迪化街</a></li>
+                <li><a href="#">士林夜市</a></li>
+            </ul>
+        </li>
+        <li><a href="#">澎湖景點</a>
+            <ul>
+                <li><a href="#">跨海大橋</a></li>
+                <li><a href="#">沙灘</a></li>
+                <li><a href="#">觀音亭</a></li>
+            </ul>
+        </li>
+        <li><a href="#">台南景點</a>
+            <ul>
+                <li><a href="#">赤崁樓</a></li>
+                <li><a href="#">台南孔廟</a></li>
+                <li><a href="#" class="has-sub">台南小吃</a>
+                    <ul>
+                        <li><a href="#">八寶冰</a></li>
+                        <li><a href="#">蚵仔煎</a></li>
+                        <li><a href="#">米糕</a></li>
+                        <li><a href="#">牛肉湯</a></li>
+                        <li><a href="#">肉燥飯</a></li>
+                    </ul>
+                </li>
+            </ul>
+        </li>
+    </ul>
+
+    <aside class="preview-card" id="previewCard">
+        <div class="preview-tag" id="previewTag">STANDBY</div>
+        <h2 class="preview-title" id="previewTitle">節點資訊預覽</h2>
+        <p class="preview-desc" id="previewDesc">將滑鼠移至或點擊左側選單項目，即可查看對應的景點或小吃介紹。</p>
+        <div class="preview-meta" id="previewMeta">層級狀態：待命中</div>
+    </aside>
+</main>
+
+<script>
+// 增修：整合點擊鎖定、空白處收合、視窗右緣防超出、搜尋篩選、路徑更新與預覽卡聯動
+(function () {
+    const menu = document.getElementById("techMenu");
+    const allItems = Array.from(menu.querySelectorAll("li"));
+    const searchInput = document.getElementById("menuSearch");
+    const resetBtn = document.getElementById("resetBtn");
+    const pathText = document.getElementById("pathText");
+    const previewTag = document.getElementById("previewTag");
+    const previewTitle = document.getElementById("previewTitle");
+    const previewDesc = document.getElementById("previewDesc");
+    const previewMeta = document.getElementById("previewMeta");
+
+    const nodeInfo = {
+        "台北景點": { tag: "REGION · TAIPEI", area: "北台灣", desc: "融合現代天際線、歷史街區與熱鬧夜市的都會旅遊區域。" },
+        "台北101": { tag: "LANDMARK", area: "台北市信義區", desc: "台北代表性地標建築，可俯瞰盆地夜景與信義商圈繁華景致。" },
+        "迪化街": { tag: "HERITAGE", area: "台北市大同區", desc: "保存豐富洋樓與閩南街屋的歷史街區，聚集南北貨、茶行與文創店鋪。" },
+        "士林夜市": { tag: "NIGHT MARKET", area: "台北市士林區", desc: "北台灣最具代表性的大型夜市之一，小吃與攤位種類多元。" },
+        "澎湖景點": { tag: "REGION · PENGHU", area: "離島地區", desc: "以海島風光、跨海地標與夕陽海岸聞名的離島旅遊區域。" },
+        "跨海大橋": { tag: "LANDMARK", area: "澎湖縣白沙／西嶼", desc: "連接白沙與西嶼的重要海峽橋樑，是澎湖經典拍照與兜風路線。" },
+        "沙灘": { tag: "COASTAL", area: "澎湖群島", desc: "擁有細緻貝殼沙與清澈海水的海灣景致，適合漫步與賞海。" },
+        "觀音亭": { tag: "SUNSET SPOT", area: "澎湖縣馬公市", desc: "鄰近馬公港的濱海休憩區，可遠眺西嶼落日與跨海拱橋。" },
+        "台南景點": { tag: "REGION · TAINAN", area: "南台灣", desc: "台灣歷史文化古都，兼具古蹟巡禮與豐富在地美食。" },
+        "赤崁樓": { tag: "HISTORIC SITE", area: "台南市中西區", desc: "台南重要古蹟群之一，見證早期歷史建築演變與文化底蘊。" },
+        "台南孔廟": { tag: "CULTURE", area: "台南市中西區", desc: "全台首學所在，紅牆綠樹與古建築氛圍寧靜典雅。" },
+        "台南小吃": { tag: "SUBMENU · GASTRONOMY", area: "台南市中西區及周邊", desc: "展開第三層美食清單，探索台南經典甜品與鹹食代表。" },
+        "八寶冰": { tag: "DESSERT", area: "台南傳統甜品", desc: "鋪滿多種配料與糖水的消暑冰品，口感層次豐富。" },
+        "蚵仔煎": { tag: "STREET FOOD", area: "台灣經典小吃", desc: "結合鮮蚵、青菜、蛋液與地瓜粉漿的經典台灣小吃。" },
+        "米糕": { tag: "SAVORY", area: "台南傳統鹹點", desc: "糯米蒸煮入味，搭配肉燥、魚鬆與小黃瓜的傳統鹹點。" },
+        "牛肉湯": { tag: "SIGNATURE", area: "台南特色美食", desc: "以溫體牛肉搭配現沖熱湯，湯頭清甜、肉質鮮嫩是台南代表美食。" },
+        "肉燥飯": { tag: "CLASSIC", area: "台灣國民美食", desc: "鹹香滷汁拌入粒粒分明的白飯，日常百吃不厭的國民美味。" }
+    };
+
+    function getItemPath(li) {
+        const names = [];
+        let curr = li;
+        while (curr && curr !== menu) {
+            if (curr.tagName === "LI") {
+                const a = curr.querySelector(":scope > a");
+                if (a) names.unshift(a.textContent.trim());
+            }
+            curr = curr.parentElement;
+        }
+        return names.join(" › ");
+    }
+
+    function getItemLevel(li) {
+        let level = 1;
+        let curr = li.parentElement;
+        while (curr && curr !== menu) {
+            if (curr.tagName === "UL") level++;
+            curr = curr.parentElement;
+        }
+        return level;
+    }
+
+    function updateNodeUI(li) {
+        const title = li.querySelector(":scope > a").textContent.trim();
+        const info = nodeInfo[title] || { tag: "NODE INFO", area: "台灣", desc: "已選取該項目。" };
+        pathText.textContent = getItemPath(li);
+        previewTag.textContent = info.tag;
+        previewTitle.textContent = title;
+        previewDesc.textContent = info.desc;
+        previewMeta.textContent = `所屬區域：${info.area}｜選單層級：第 ${getItemLevel(li)} 層`;
+    }
+
+    function checkBoundary(subUl) {
+        subUl.classList.remove("flip-left");
+        const rect = subUl.getBoundingClientRect();
+        if (rect.right > window.innerWidth - 16) {
+            subUl.classList.add("flip-left");
+        }
+    }
+
+    allItems.forEach((li) => {
+        const subUl = li.querySelector(":scope > ul");
+        const link = li.querySelector(":scope > a");
+
+        li.addEventListener("mouseenter", (e) => {
+            e.stopPropagation();
+            updateNodeUI(li);
+            if (subUl) {
+                requestAnimationFrame(() => checkBoundary(subUl));
+            }
+        });
+
+        link.addEventListener("click", (e) => {
+            e.preventDefault();
+            updateNodeUI(li);
+            if (subUl) {
+                const willOpen = !li.classList.contains("is-open");
+                Array.from(li.parentElement.children).forEach((sibling) => {
+                    if (sibling !== li) sibling.classList.remove("is-open");
+                });
+                li.classList.toggle("is-open", willOpen);
+                if (willOpen) {
+                    requestAnimationFrame(() => checkBoundary(subUl));
+                }
+            } else {
+                allItems.forEach((item) => item.classList.remove("is-active"));
+                li.classList.add("is-active");
+            }
+        });
+    });
+
+    searchInput.addEventListener("input", () => {
+        const keyword = searchInput.value.trim().toLowerCase();
+        allItems.forEach((li) => {
+            li.classList.remove("is-hidden", "search-expand");
+        });
+        if (!keyword) return;
+
+        allItems.forEach((li) => {
+            const label = li.querySelector(":scope > a").textContent.toLowerCase();
+            const hasMatchingDescendant = Array.from(li.querySelectorAll("a")).some((a) =>
+                a.textContent.toLowerCase().includes(keyword)
+            );
+            if (label.includes(keyword) || hasMatchingDescendant) {
+                li.classList.remove("is-hidden");
+                if (hasMatchingDescendant && li.querySelector(":scope > ul")) {
+                    li.classList.add("search-expand");
+                }
+            } else {
+                li.classList.add("is-hidden");
+            }
+        });
+    });
+
+    resetBtn.addEventListener("click", () => {
+        searchInput.value = "";
+        allItems.forEach((li) => {
+            li.classList.remove("is-open", "is-active", "is-hidden", "search-expand");
+        });
+        pathText.textContent = "尚未選取節點";
+        previewTag.textContent = "STANDBY";
+        previewTitle.textContent = "節點資訊預覽";
+        previewDesc.textContent = "將滑鼠移至或點擊左側選單項目，即可查看對應的景點或小吃介紹。";
+        previewMeta.textContent = "層級狀態：待命中";
+    });
+
+    document.addEventListener("click", (e) => {
+        if (!menu.contains(e.target)) {
+            allItems.forEach((li) => li.classList.remove("is-open"));
+        }
+    });
+})();
+</script>
+</body>
+</html>
